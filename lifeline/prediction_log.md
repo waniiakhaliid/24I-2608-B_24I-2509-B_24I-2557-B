@@ -333,9 +333,12 @@
     likely cause there (hypothesis).
 
 ### Entry 5: Module E (radio logs) KMP vs naive, edit-distance DP vs memoised recursion, Huffman vs fixed-length code, scaling with N, n and the trap case
-- **Date and time written:** Sat Nov 28 2026 HH:MM +0500 (fill in the real time)
-- **Commit before run:**
-  <paste: git log -1 output with hash, author, date, message>
+- commit 8d3893ca9f4a9858428abe65a49701213e21a4d8 (HEAD -> main)
+- Module E: updated the prediction_log
+- Author: hasnain-afkar <i242557@isb.nu.edu.pk>
+- Date:   Sat Nov 28 14:13:53 2026 +0500
+
+    
 - **Experiment:** Three parts, each on five geometric sizes. Time: 1 warm-up, median of 5, IQR. Logs are the `radio_log` parts joined in part order; pooled logs are joined by one underscore (an alphabet symbol, so pooled patterns can match across a join).
   - **(a) Phrase search, ordinary text:** pooled sample log in sample order, N = 6,250; 12,500; 25,000; 50,000; 100,000. Fixed pattern set: the six patterns of case 1-40 (lengths 2 to 40). Primary: KMP. Baseline: naive matching. Both must return identical start positions (overlaps included).
   - **(a) Phrase search, trap:** prefixes of the case 2-49 log (`I5` repeated), N = 3,500; 7,000; 14,000; 28,000; 56,000, with its own six patterns (`I5`, `I5I5`, and four near-misses of length 8, 12, 20, 40 ending in `IA`).
@@ -378,8 +381,44 @@
   - Huffman has at most 38 symbols, so its heap work is tiny and the O(N) symbol count dominates time. Letter frequencies in the logs are skewed, so I expect about 4.8 bits per symbol against 6. The absolute times assume about 0.3 microseconds per comparison in a pure Python loop; this is my least certain number, and in Modules B and C my per-step estimates were too low.
 
 - **After the run:**
+- **After the run:**
+- **Commit after run:** (paste `git log -1` here)
   - **Measured vs predicted:**
     | # | Prediction | Measured | Verdict |
     |---|---|---|---|
+    | 1 | (a) ordinary time slope 1.0 +/- 0.2, KMP and naive | KMP 0.965 +/- 0.071 (R2 0.9984); naive 0.979 +/- 0.073 (R2 0.9984) | Held |
+    | 2a | Naive comparisons at N=100,000 about 630,000 (+/- 15%) | 633,243 (6.33 N) | Held |
+    | 2b | Naive / KMP matching comparisons between 0.9 and 1.15 | 1.01 | Held |
+    | 2c | Both times about 0.2 s (x/÷ 3) | KMP 0.0506 s, naive 0.0572 s | Missed (lower limit 0.067 s) |
+    | 2d | The two times within a factor 1.5 | Naive / KMP 1.13 | Held |
+    | 3 | (a) trap time slope 1.0 +/- 0.2, both | KMP 1.021 +/- 0.134; naive 0.992 +/- 0.040 | Held |
+    | 4 | Trap N=56,000: naive about 2.57 M (+/- 3%), KMP about 448,000 (+/- 10%), ratio 5.7 (+/- 15%) | 2,574,929; 447,964; 5.75 | Held |
+    | 5 | Length-40 pattern: naive about 1.15 M (+/- 3%), KMP about 84,000 (+/- 10%) | 1,147,220; 83,981 | Held |
+    | 6 | Trap time: naive 0.5 s (x/÷ 3), KMP 0.15 s (x/÷ 3), ratio 3.5 (x/÷ 2) | 0.197 s; 0.054 s; 3.65 | Held, both times near the lower limit |
+    | 7 | Both reproduce all 132 pattern counts; 42 are zero | 132 of 132; 42 zero; agree=True on all 22 cases | Held |
+    | 8a | DP time slope 2.0 +/- 0.3 | 2.138 +/- 0.088 (R2 0.9995) | Held |
+    | 8b | DP cells at n=1000 about 1.0 M (+/- 5%) | 1,002,001 | Held |
+    | 8c | DP time at n=1000 about 0.4 s (x/÷ 3) | 0.196 s | Held |
+    | 8d | DP peak memory at n=1000 about 8 MB (x/÷ 2) | 28.1 MB | Missed (upper limit 16 MB) |
+    | 9a | Memo completes at 63, 125, 250; RecursionError at 500, 1000 | As predicted | Held |
+    | 9b | Memo cells equal DP cells (0.1%); calls about 3 x cells (+/- 10%) | Cells equal; calls/cells 2.91, 2.95, 2.98 | Held |
+    | 9c | Memo time about 3 x DP at n=250 (x/÷ 2) | 7.74 x | Missed (upper limit 6) |
+    | 10 | Distance <= edit_bound; scripts valid; memo equals DP where it completes | 22 of 22 within bound (equal 13, below 9); script_ok on all 22; memo agrees on the 15 cases with a memo quality row and in the tests | Held (the 7 larger cases have no memo row) |
+    | 11a | Huffman and fixed-length time slopes 1.0 +/- 0.2 | Huffman 0.782 +/- 0.306 (R2 0.9565); fixed 0.974 +/- 0.055 | Missed for Huffman, held for fixed-length |
+    | 11b | Huffman / fixed time ratio at N=100,000 about 1.0 (x/÷ 1.5) | 2.81 | Missed |
+    | 12 | Heap comparisons + moves within 20% across N, about 900 (x/÷ 2) | 1,223; 1,214; 1,192; 1,197; 1,181 | Held |
+    | 13a | Pooled Huffman / fixed bits about 0.80 (+/- 0.07) | 0.829 at N=100,000 (0.829 to 0.839 over sizes) | Held |
+    | 13b | 2-49 ratio 1.00 (bits = 56,624) | 1.00; 56,624 bits | Held |
+    | 13c | Ratio <= 1 on every case; prefix-free, Kraft sum 1, reference length, round trip | Largest 1.00 (2-49); prefix_free and roundtrip True on all rows; Module E tests pass (47 of 47) | Held |
   - **What I got wrong and why:**
+    - Search times on ordinary text were about 4x below my guess: about 0.08 to 0.09 us per comparison against the 0.3 us I assumed. The trap times were also low (naive 0.08 us, KMP 0.12 us per comparison). This is the opposite direction to Modules B and C.
+    - DP memory was 28.1 MB, about 28 bytes per cell, not 8. I likely counted only the 8-byte list reference per cell and not the integer objects that Python allocates for values above 256 (hypothesis, not tested).
+    - The memo was 7.74x slower than the DP at n=250, not 3x. I appear to have taken the call count (about 3 per cell) as the time ratio, but a Python function call with a cache lookup costs more than one DP cell update (hypothesis). Its peak memory at n=250 was also 13x the DP's (6.75 MB against 0.52 MB).
+    - Huffman took 2.81x as long as fixed-length, not the same time. Both examine all N symbols and their total operations are close (101,256 against 100,038), so equal operation counts did not mean equal time. A likely cause is that counting frequencies costs more per symbol than finding the alphabet (hypothesis, not profiled).
+    - Huffman's slope (0.782) fell below 0.8. Its times are small (1.1 to 8.7 ms) and the first two sizes are almost equal (1.12 and 1.18 ms), so fixed overhead or timing noise at small N is the likely cause (hypothesis). The CI (+/- 0.306) still includes 1.0.
   - **Theory vs measurement clash:**
+    - Trap search: naive did 5.75x KMP's matching comparisons but was only 3.65x slower, so a KMP comparison costs more time than a naive one (about 0.12 us against 0.08 us).
+    - Ordinary search: operations were nearly equal (1.01) and naive was 1.13x slower. The gap is small compared with the timing spread at some sizes.
+    - Edit distance: memo calls + cells are about 4x the DP's cells at n=250, but its time is 7.74x. At n=500 and 1000 it does not finish at all: the O(np) bound says nothing about recursion depth n + p.
+    - Huffman: heap work stays flat (1,181 to 1,223) while the symbol count grows with N, so the O(s log s) tree building is negligible here and total time follows the O(N) count.
+    - Extrapolation from four sizes to the fifth erred by 5.7% (KMP) and 12.4% (naive) on ordinary text, 19.5% and 7.0% on the trap, 11.9% (edit DP), 23.6% (Huffman) and 5.1% (fixed-length).

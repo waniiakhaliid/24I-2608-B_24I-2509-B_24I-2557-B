@@ -1,0 +1,27 @@
+search_ordinary KMP time vs N: slope=0.965 +/- 0.071 (95% CI) R2=0.9984 prediction error at size 100000: 5.7%
+search_ordinary Naive-scan time vs N: slope=0.979 +/- 0.073 (95% CI) R2=0.9984 prediction error at size 100000: 12.4%
+search_ordinary at N=100000: Naive-scan comparisons=633243 KMP text comparisons=624305 KMP table comparisons=85
+search_ordinary at N=100000: Naive-scan / KMP operations (select) = 1.01; per pattern N-multiples: naive 6.33 N, KMP 6.24 N
+search_ordinary at N=100000: time KMP=0.0506s Naive-scan=0.0572s Naive-scan / KMP = 1.13
+search_ordinary at N=100000: longest pattern (length 40) alone: Naive-scan comparisons=101441 KMP text comparisons=101453
+search_trap KMP time vs N: slope=1.021 +/- 0.134 (95% CI) R2=0.9949 prediction error at size 56000: 19.5%
+search_trap Naive-scan time vs N: slope=0.992 +/- 0.040 (95% CI) R2=0.9995 prediction error at size 56000: 7.0%
+search_trap at N=56000: Naive-scan comparisons=2574929 KMP text comparisons=447964 KMP table comparisons=116
+search_trap at N=56000: Naive-scan / KMP operations (select) = 5.75; per pattern N-multiples: naive 45.98 N, KMP 8.00 N
+search_trap at N=56000: time KMP=0.0538s Naive-scan=0.1966s Naive-scan / KMP = 3.65
+search_trap at N=56000: longest pattern (length 40) alone: Naive-scan comparisons=1147220 KMP text comparisons=83981
+search_quality: KMP matches the claimed count on 132 of 132 patterns (42 have count 0)
+edit_scaling Edit-DP time vs n: slope=2.138 +/- 0.088 (95% CI) R2=0.9995 prediction error at size 1000: 11.9%
+edit_scaling Edit-memo time vs n: only 3 sizes finished; no growth fit (needs 5)
+edit_scaling at n=1000: Edit-DP cells=1002001 time=0.1964s
+edit_scaling: Edit-memo finished sizes [63, 125, 250]; failed sizes [500, 1000] (recursion limit 1000)
+edit_scaling at n=63: memo cells=4096 (DP cells 4096) calls/cells=2.91 time memo / DP = 8.51
+edit_scaling at n=125: memo cells=15876 (DP cells 15876) calls/cells=2.95 time memo / DP = 7.62
+edit_scaling at n=250: memo cells=63001 (DP cells 63001) calls/cells=2.98 time memo / DP = 7.74
+edit_quality: distance <= edit_bound on 22 of 22 cases (equal on 13, below on 9)
+code_scaling Huffman-heap time vs N: slope=0.782 +/- 0.306 (95% CI) R2=0.9565 prediction error at size 100000: 23.6%
+code_scaling Fixed-length time vs N: slope=0.974 +/- 0.055 (95% CI) R2=0.9991 prediction error at size 100000: 5.1%
+code_scaling at N=100000: time Huffman-heap=0.0087s Fixed-length=0.0031s Huffman / Fixed = 2.81
+code_scaling Huffman heap+assign operations (select) by N: 6250:1298, 12500:1289, 25000:1267, 50000:1272, 100000:1256
+code_scaling Huffman bits / fixed-length bits by N: 6250:0.839, 12500:0.831, 25000:0.829, 50000:0.835, 100000:0.829
+code_quality: largest Huffman / fixed-length bits ratio over the sample = 1.0000; on 2-49 = 1.0
