@@ -422,3 +422,50 @@
     - Edit distance: memo calls + cells are about 4x the DP's cells at n=250, but its time is 7.74x. At n=500 and 1000 it does not finish at all: the O(np) bound says nothing about recursion depth n + p.
     - Huffman: heap work stays flat (1,181 to 1,223) while the symbol count grows with N, so the O(s log s) tree building is negligible here and total time follows the O(N) count.
     - Extrapolation from four sizes to the fifth erred by 5.7% (KMP) and 12.4% (naive) on ordinary text, 19.5% and 7.0% on the trap, 11.9% (edit DP), 23.6% (Huffman) and 5.1% (fixed-length).
+
+### Entry 6: Module F (network planning) Kruskal with union-find vs Prim with heap, scaling with V and density, and the sample maps on the seven campaign days
+- **Date and time written:** Sat Nov 28 2026 HH:MM +0500 (fill in the real time)
+- **Commit before run:**
+  <paste: git log -1 output with hash, author, date, message>
+- **Experiment:** Minimum-cost cable layout over the locations reachable from the HQ (location 0) after the day's closures. Roads are ordered by (cable, road_no), a total order, so the layout is unique and both algorithms must return the same set of roads. Networks are not pooled.
+  - **Scaling, E = 3V:** random connected graphs from seed 84 + V (random spanning tree plus extra roads, as in Module B), V = 250, 500, 1000, 2000, 4000, E = 3V, cable uniform integer 1 to 100, no closures.
+  - **Scaling, sparse:** same V and seeds, E = round(1.15 V). Sample tiers L and X have E/V from 1.05 to 1.42, median 1.15, so this is the shape of the real maps. E = 3V is the proposal's upper bound.
+  - **Quality, no timing:** all 22 sample cases on all 7 campaign days. Closures: day 1 none; days 2 to 5 waves 0 to 3 (wave i mod number of waves); days 6 and 7 the union of all waves. 154 case-days.
+  - **Primary:** Kruskal. First the reachable component by BFS (ascending ids) and its open roads; then sort them by (cable, road_no) with the project's own merge sort; union-find with union by size and path halving; stop once V_r - 1 roads are accepted (V_r = reachable locations).
+  - **Baseline:** Prim with a binary heap and lazy deletion, started at the HQ. Heap key (cable, road_no, location); stops once V_r - 1 roads are accepted.
+  - **Time:** 1 warm-up, median of 5, IQR; peak memory by tracemalloc for one extra run.
+  - **Operation counts:**
+    - Kruskal: `pre` = adjacency entries built (2 per open road) + BFS (locations visited + edges examined) + sort (key comparisons + element placements); `select` = edges examined + find steps (parent pointers followed) + unions.
+    - Prim: `pre` = adjacency entries built; `select` = edges examined + heap pushes + heap pops (heap comparisons and moves in the note).
+    - total = pre + select.
+- **Expected winner:** Prim with heap on time and on total operations at both densities. Kruskal's selection pass (`select`) should be slightly cheaper than Prim's; its sort is what costs. This goes against the proposal's primary choice (Kruskal), so a clash is likely and will be reported.
+- **Numerical prediction (with tolerance):**
+  1. Time slope vs V: Kruskal 1.15 (+/- 0.25), Prim 1.1 (+/- 0.25), in both series.
+  2. E = 3V, V = 4000 (E = 12,000): Kruskal about 130 ms, Prim about 40 ms (each x/÷ 3); Kruskal / Prim time about 3 (x/÷ 2.5).
+  3. Sparse, V = 4000 (E = 4,600): Kruskal about 45 ms, Prim about 14 ms (each x/÷ 3); Kruskal / Prim time about 3 (x/÷ 2.5).
+  4. E = 3V, V = 4000, Prim: adjacency entries exactly 24,000; edges examined within 1% of 24,000; pushes about 12,000 (-2%/+0%); pops about 11,500 (+/- 12%).
+  5. E = 3V, V = 4000, Kruskal:
+     - sort operations about 315,000 (+/- 10%);
+     - unions exactly 3,999;
+     - edges examined about 11,500, that is 0.96 E (0.90 E to 1.00 E);
+     - find steps about 1.7 per edge examined, about 19,500 (x/÷ 2), and between 1 and 3 per edge at every size with max/min below 1.5.
+  6. E = 3V, V = 4000: Kruskal total / Prim total operations about 5.6 (x/÷ 1.5); `select` only, Kruskal / Prim about 0.75 (x/÷ 1.5). Sparse, V = 4000: sort operations about 107,000 (+/- 10%); total ratio about 5 (x/÷ 1.5).
+  7. Early exit: Kruskal edges examined / roads in the component is 0.96 (0.90 to 1.00) at E = 3V and at least 0.99 (0.97 to 1.00) at E = 1.15 V. On day 1 of every tier L and X sample case it is at least 0.97.
+  8. Peak memory at V = 4000, E = 3V: Kruskal about 4 MB, Prim about 3 MB (each x/÷ 3), ratio about 1.3 (x/÷ 2).
+  9. Quality: on every one of the 154 case-days both algorithms return the identical set of roads and the same cable cost; the layout has exactly V_r - 1 roads and connects every reachable location (no tolerance). The same holds on every scaling input.
+  10. Edge cases: the HQ is alone (V_r = 1, no roads, cost 0) on 6 of 154 case-days: 3-16 days 3, 6, 7 and 1-46 days 4, 6, 7. Both algorithms return an empty layout there without error (no tolerance). On day 1 every sample map is fully reachable (V_r = V) on 22 of 22 cases.
+  11. Day 1, tier L and X sample cases: Kruskal total / Prim total operations between 3 and 8 on every case; MST cable cost is 65% to 97% of the total cable of all roads of the case.
+- **Reasoning:**
+  - The two algorithms differ in what they pay per edge. Kruskal's own merge sort costs about 22 to 26 comparisons plus placements per edge. In Module C the sort cost about 22 operations per window at 0.28 microseconds each, which gives about 315,000 operations for 12,000 edges. Prim does about 4 operations per edge, and in Module B the heap code cost about 0.74 microseconds per operation (edges examined + pushes + pops). That is why I expect Prim to win by about 3x in time and about 5x in total operations, even though both are O(E log E) or O(E log V) on paper. The proposal justified Kruskal by "sorting edges is cheap"; I now doubt that for a pure-Python sort.
+  - Prim pushes every road exactly once, when its first end enters the tree, so pushes are about E and edges examined are 2E. Pops stop when the heaviest road of the layout is reached.
+  - Kruskal's early exit saves little. The last road accepted is the one that connects the last isolated location. At E = 3V only about 27 of 4,000 locations hang by one road, so the heaviest accepted road sits near the 96th percentile of cable costs. At E = 1.15 V about 1,100 locations hang by one road, so the percentile is about 99.9%.
+  - Union-find with union by size and path halving keeps finds almost flat, so I expect a small, constant number of parent steps per edge. This is my least certain structural number.
+  - The sample maps are near-trees (E/V 1.00 to 2.43, median 1.15 on tiers L and X), so most roads are in the layout. Closures often cut the map: on 3-16 and 1-46 the HQ is cut off from every other location on some days, so the empty layout is a real case, not a corner case.
+  - The absolute times assume 0.28 microseconds per sort operation and 0.74 microseconds per heap operation from Modules C and B; Module E's simple loops ran faster than I assumed (0.08 microseconds), so absolute times are the most likely misses, and the ratios should be better predicted than the times.
+
+- **After the run:**
+  - **Measured vs predicted:**
+    | # | Prediction | Measured | Verdict |
+    |---|---|---|---|
+  - **What I got wrong and why:**
+  - **Theory vs measurement clash:**
