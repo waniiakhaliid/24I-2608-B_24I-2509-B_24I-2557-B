@@ -331,3 +331,55 @@
     4.35x, so the growth steepens toward 2 and a four-point fit underestimates
     the last size. The bucket queue's times are small (2 to 49 ms), so noise is the
     likely cause there (hypothesis).
+
+### Entry 5: Module E (radio logs) KMP vs naive, edit-distance DP vs memoised recursion, Huffman vs fixed-length code, scaling with N, n and the trap case
+- **Date and time written:** Sat Nov 28 2026 HH:MM +0500 (fill in the real time)
+- **Commit before run:**
+  <paste: git log -1 output with hash, author, date, message>
+- **Experiment:** Three parts, each on five geometric sizes. Time: 1 warm-up, median of 5, IQR. Logs are the `radio_log` parts joined in part order; pooled logs are joined by one underscore (an alphabet symbol, so pooled patterns can match across a join).
+  - **(a) Phrase search, ordinary text:** pooled sample log in sample order, N = 6,250; 12,500; 25,000; 50,000; 100,000. Fixed pattern set: the six patterns of case 1-40 (lengths 2 to 40). Primary: KMP. Baseline: naive matching. Both must return identical start positions (overlaps included).
+  - **(a) Phrase search, trap:** prefixes of the case 2-49 log (`I5` repeated), N = 3,500; 7,000; 14,000; 28,000; 56,000, with its own six patterns (`I5`, `I5I5`, and four near-misses of length 8, 12, 20, 40 ending in `IA`).
+  - **(b) Edit distance:** pooled reports (A and B each joined by an underscore in sample order), prefixes of length n = 63, 125, 250, 500, 1000 on both sides. Primary: DP with traceback and edit script. Baseline: memoised recursion. Recursion limit is left at Python's default.
+  - **(c) Huffman:** pooled sample log, N as in (a) ordinary. Primary: Huffman with own heap, tie key (frequency, smallest symbol in the subtree). Baseline: fixed-length code (ceil(log2 s) bits).
+  - **Quality runs on all 22 sample cases (no timing):**
+    - every `radio_patterns` count against KMP and naive;
+    - edit distance against `edit_bound`;
+    - Huffman bits against fixed-length bits.
+  - **Operation counts:**
+    - naive: character comparisons;
+    - KMP: failure-table comparisons (preprocessing) and matching comparisons (selection);
+    - DP: cells computed;
+    - memo: calls and cells filled;
+    - Huffman: symbols counted (preprocessing); heap comparisons + moves + code-assignment steps (selection);
+    - fixed-length: symbols encoded.
+- **Expected winner:**
+  - Search, ordinary text: tie on operations; the faster one on the clock is uncertain.
+  - Search, trap: KMP clearly.
+  - Edit distance: DP, because the memoised recursion cannot finish the larger sizes.
+  - Huffman: shorter code than fixed-length on every case, equal time.
+- **Numerical prediction (with tolerance):**
+  1. (a) ordinary: time slope vs N is 1.0 (tolerance +/- 0.2) for both KMP and naive.
+  2. (a) ordinary: naive comparisons at N = 100,000 are about 6.3 N = 630,000 (tolerance +/- 15%). KMP matching comparisons are about the same (naive / KMP between 0.9 and 1.15). Time at N = 100,000 for both is about 0.2 s (x/÷ 3), and the two are within a factor 1.5 of each other either way.
+  3. (a) trap: time slope vs N is 1.0 (tolerance +/- 0.2) for both, because the pattern lengths are fixed; the trap shows as a constant factor, not a slope.
+  4. (a) trap, N = 56,000: naive comparisons about 2.57 million (tolerance +/- 3%). KMP matching comparisons about 8 N = 448,000 (tolerance +/- 10%). Naive / KMP operations about 5.7 (tolerance +/- 15%).
+  5. (a) trap, pattern of length 40 alone, N = 56,000: naive about 1.15 million comparisons (+/- 3%), KMP about 1.5 N = 84,000 (+/- 10%).
+  6. (a) trap: naive time about 0.5 s (x/÷ 3); KMP about 0.15 s (x/÷ 3); naive / KMP time about 3.5 (x/÷ 2).
+  7. (a) quality: KMP and naive both reproduce the `count` of all 132 patterns on the 22 sample cases (no tolerance), and 42 of them are 0.
+  8. (b) DP time slope vs n: 2.0 (tolerance +/- 0.3). DP cells are (n+1)(p+1), about 1.0 million at n = 1000 (+/- 5%). DP at n = 1000 takes about 0.4 s (x/÷ 3). Peak memory at n = 1000 is about 8 MB (x/÷ 2), since the traceback keeps the full table.
+  9. (b) memoised recursion completes at n = 63, 125, 250 and fails with a RecursionError at n = 500 and 1000 (no tolerance). Where it completes, cells filled equal the DP's cells (within 0.1%), calls are about 3 x cells (+/- 10%), and time is about 3 x the DP's at n = 250 (x/÷ 2).
+  10. (b) every DP distance is at most `edit_bound`, every edit script applied to report A gives report B with cost equal to the distance, and the memoised distance equals the DP distance wherever it completes (no tolerance).
+  11. (c) Huffman and fixed-length time slopes vs N are 1.0 (tolerance +/- 0.2), and their time ratio at N = 100,000 is about 1.0 (x/÷ 1.5).
+  12. (c) Heap comparisons + moves are almost constant across N (all five sizes within 20% of each other), about 900 (x/÷ 2), because s <= 38.
+  13. (c) Huffman bits / fixed-length bits (6 bits) on the pooled log: about 0.80 (tolerance +/- 0.07). On 2-49 the ratio is exactly 1.00 (Huffman bits = N = 56,624). On every sample case the ratio is at most 1.00, and every code is prefix-free with Kraft sum 1, equals the heap-free reference length, and decodes back to the log (no tolerance).
+- **Reasoning:**
+  - On ordinary text over 38 symbols a naive scan mostly fails at the first character, so it costs about 1.05 N per pattern. KMP costs about 1.03 N, so I expect equal operation counts and a near-tie on the clock, with KMP's extra branching possibly slower in Python.
+  - The trap is periodic over two symbols. A near-miss of length m is matched up to its last character at every second position, so naive costs about N(m+1)/2 per pattern. KMP falls back from the last mismatch in a cycle of 3 comparisons per 2 text characters, which gives 1.5 N. The two figures are counted by hand from those two loops, so predictions 4 and 5 are nearly deterministic.
+  - Edit-distance DP fills (n+1)(p+1) cells, so growth is quadratic. The memoised version recurses to depth n + p because it explores the delete and insert chains, and about 1,000 frames is Python's default limit. So it should fail near n = 500. This is a planned clash between the baseline and the platform. I record it as FAIL with a note and do not raise the limit.
+  - Huffman has at most 38 symbols, so its heap work is tiny and the O(N) symbol count dominates time. Letter frequencies in the logs are skewed, so I expect about 4.8 bits per symbol against 6. The absolute times assume about 0.3 microseconds per comparison in a pure Python loop; this is my least certain number, and in Modules B and C my per-step estimates were too low.
+
+- **After the run:**
+  - **Measured vs predicted:**
+    | # | Prediction | Measured | Verdict |
+    |---|---|---|---|
+  - **What I got wrong and why:**
+  - **Theory vs measurement clash:**
