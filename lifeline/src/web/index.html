@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIFELINE command console</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --mute: #5f6b7a; --line: #dfe3e8;
+    --ok: #1a7f4b; --fail: #b3261e; --warn: #9a6700; --pri: #1f5fbf; --base: #9aa5b4;
+    --route: #d4380d; --cable: #1f5fbf; --closed: #d4380d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14181f; --panel: #1c222b; --ink: #e6e9ee; --mute: #98a3b3; --line: #2e3744;
+            --ok: #4cc38a; --fail: #ff7b72; --warn: #e3b341; --pri: #6ea8fe; --base: #6b7788;
+            --route: #ff8a5c; --cable: #6ea8fe; --closed: #ff7b72; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 18px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0 12px 0 0; }
+  select, button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+                   background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--pri); }
+  button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+  #status { color: var(--mute); }
+  main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(380px, 1fr); gap: 14px; padding: 14px 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  .panel h2 { font-size: 14px; margin: 0 0 8px; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .days button { min-width: 52px; }
+  .days button small { display: block; color: inherit; opacity: .75; font-size: 11px; }
+  .badge { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .OK { color: var(--ok); } .FAIL, .ERROR { color: var(--fail); } .SKIP { color: var(--warn); }
+  .step { border-top: 1px solid var(--line); padding: 8px 0; }
+  .step:first-of-type { border-top: 0; }
+  .step h3 { font-size: 13px; margin: 0 0 4px; display: flex; justify-content: space-between; }
+  .step p { margin: 2px 0; color: var(--mute); }
+  .cmp { display: grid; grid-template-columns: 120px 1fr 90px; gap: 6px; align-items: center; margin: 3px 0; font-size: 13px; }
+  .bar { height: 10px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  canvas { width: 100%; max-width: 640px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); display: block; }
+  .legend span { margin-right: 12px; white-space: nowrap; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  details { margin-top: 4px; color: var(--mute); }
+  pre { white-space: pre-wrap; margin: 0; font: 12.5px/1.45 ui-monospace, Consolas, monospace; }
+  .err { color: var(--fail); }
+</style>
+</head>
+<body>
+<header>
+  <h1>LIFELINE command console</h1>
+  <label>Case <select id="caseSel"></select></label>
+  <button id="suiteBtn">Compare suite</button>
+  <button id="scenBtn">Difficult scenario</button>
+  <span id="status">loading cases...</span>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <h2 id="campTitle">Seven-day campaign</h2>
+      <div class="days" id="days"></div>
+      <div id="day"></div>
+    </div>
+    <div class="panel"><h2>Campaign totals</h2><div id="totals"></div></div>
+  </section>
+  <section>
+    <div class="panel">
+      <h2 id="mapTitle">Map</h2>
+      <div style="margin-bottom:8px">
+        <button class="on" data-layer="tree">Cheapest-route tree</button>
+        <button class="on" data-layer="cable">Cable layout</button>
+        <button class="on" data-layer="closed">Closed roads</button>
+        <button class="on" data-layer="route">HQ to destination</button>
+      </div>
+      <canvas id="map" width="640" height="640"></canvas>
+      <p class="legend" style="color:var(--mute);margin:8px 0 0">
+        <span><i style="background:var(--base)"></i>route tree</span>
+        <span><i style="background:var(--cable)"></i>cable</span>
+        <span><i style="background:var(--closed)"></i>closed</span>
+        <span><i style="background:var(--route);height:5px"></i>chosen route</span>
+      </p>
+      <p style="color:var(--mute);margin:6px 0 0" id="nodeInfo">Distance from the centre is the number of roads from the HQ on the cheapest-route tree; locations cut off today sit on the outer ring. Click a location to see its number.</p>
+    </div>
+    <div class="panel" id="extra" hidden><h2 id="extraTitle"></h2><div id="extraBody"></div></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (typeof n === "number" ? n.toLocaleString("en-US", {maximumFractionDigits: 3}) : esc(n));
+const state = {caseId: null, camp: null, day: 1, map: null, layers: {tree: true, cable: true, closed: true, route: true}};
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function status(msg, bad) { const s = $("status"); s.textContent = msg; s.className = bad ? "err" : ""; }
+
+function cmp(label, primary, baseline, higherIsBetter, names) {
+  // two bars on a shared scale: primary (blue) and baseline (grey)
+  const top = Math.max(primary, baseline, 1);
+  const row = (name, v, col) => `<div class="cmp"><span>${esc(name)}</span><div class="bar"><i style="width:${(100*v/top).toFixed(1)}%;background:${col}"></i></div><span class="num">${fmt(v)}</span></div>`;
+  return `<div><div style="color:var(--mute);font-size:12px">${esc(label)}${higherIsBetter ? " (higher is better)" : " (lower is better)"}</div>` +
+         row(names[0], primary, "var(--pri)") + row(names[1], baseline, "var(--base)") + `</div>`;
+}
+
+function stepHtml(title, body) { return `<div class="step"><h3>${esc(title)}</h3>${body}</div>`; }
+
+function renderDay(rec) {
+  const r = rec.route, l = rec.load, w = rec.windows, a = rec.alarms, c = rec.cable;
+  let h = `<p><span class="badge ${rec.status}">${rec.status}</span> Day ${rec.day}: <b>${esc(rec.event)}</b> on case ${esc(rec.case_id)}</p>`;
+  if (r.error) h += stepHtml("Route (Module B)", `<p class="err">${esc(r.error)}</p>`);
+  else if (r.trip) h += stepHtml("Route (Module B)",
+      `<p>HQ to location ${r.target}: cost ${fmt(r.cost)} over ${r.hops} roads. ${r.closed_roads} roads closed, ${r.reachable_locations} of ${r.locations} locations reachable.</p>` +
+      cmp("Route cost", r.cost, r.fewest_roads_cost ?? r.cost, false, ["Cheapest (Dijkstra)", "Fewest roads"]) +
+      `<p>Bellman-Ford agrees (${fmt(r.bellman_ford_cost)}); operations: Dijkstra ${fmt(r.dijkstra_ops)}, Bellman-Ford ${fmt(r.bellman_ford_ops)}.</p>`);
+  else h += stepHtml("Route (Module B)", `<p><span class="badge SKIP">trip skipped</span> ${esc(r.reason)}</p>`);
+
+  if (l.error) h += stepHtml("Load (Module A)", `<p class="err">${esc(l.error)}</p>`);
+  else if (l.made) h += stepHtml("Load (Module A)",
+      `<p>${l.chosen_crates.length} of ${l.crates} crates, weight ${fmt(l.weight)} of ${fmt(l.capacity)}.` +
+      (Object.keys(l.multipliers).length ? ` Value multipliers by category: ${esc(JSON.stringify(l.multipliers))}.` : "") + `</p>` +
+      cmp("Loaded value", l.value, l.greedy_value, true, ["DP", "Ratio greedy"]));
+  else h += stepHtml("Load (Module A)", `<p>No loading: ${esc(l.reason)}.</p>`);
+
+  if (w.error) h += stepHtml("Windows (Module C)", `<p class="err">${esc(w.error)}</p>`);
+  else h += stepHtml("Windows (Module C)",
+      `<p>${w.unavailable} of ${w.windows} windows unavailable today; ${w.count} staffed (the most possible is ${w.earliest_finish_count}).</p>` +
+      cmp("Window value", w.value, w.greedy_value, true, ["Weighted DP", "Value greedy"]));
+
+  if (a.error) h += stepHtml("Alarms (Module D)", `<p class="err">${esc(a.error)}</p>`);
+  else h += stepHtml("Alarms (Module D)",
+      `<p>${fmt(a.alarms)} alarms released, one per tick; peak backlog ${fmt(a.peak_backlog)}, mean wait ${fmt(a.mean_wait)}, longest wait ${fmt(a.max_wait)}.` +
+      (a.added_alarm ? ` Added alarm ${a.added_alarm.alarm_id} (priority ${a.added_alarm.priority}) is released at tick ${a.added_alarm.released_at}; first-come-first-served would release it at tick ${a.added_alarm.fifo_released_at}.` : "") + `</p>` +
+      cmp(`Mean wait of ${a.high_priority} alarms with priority 9 or more`, a.high_priority_mean_wait, a.fifo_high_priority_mean_wait, false, ["Heap queue", "First come"]));
+
+  if (c.error) h += stepHtml("Cable (Module F)", `<p class="err">${esc(c.error)}</p>`);
+  else h += stepHtml("Cable (Module F)",
+      `<p>${fmt(c.linked)} of ${fmt(c.locations)} locations linked by ${fmt(c.roads)} roads, cost ${fmt(c.cost)} (Prim: ${fmt(c.prim_cost)}).</p>` +
+      cmp("Operations", c.kruskal_ops, c.prim_ops, false, ["Kruskal", "Prim"]));
+
+  const ok = rec.checks.filter(x => x.ok).length;
+  h += `<details><summary>${ok} of ${rec.checks.length} constraint checks passed</summary><pre>` +
+       rec.checks.map(x => (x.ok ? "pass  " : "FAIL  ") + x.check).join("\n") + `</pre></details>`;
+  if (rec.errors.length) h += `<p class="err">${rec.errors.map(esc).join("<br>")}</p>`;
+  $("day").innerHTML = h;
+}
+
+function renderTotals(t) {
+  const rows = [
+    ["Days OK", `${t.days_ok} of ${t.days}`],
+    ["Trips made / skipped", `${t.trips_made} / ${t.trips_skipped}`],
+    ["Route cost (fewest-roads would add)", `${fmt(t.route_cost)} (+${fmt(t.fewest_roads_extra_cost)})`],
+    ["Load value: DP / ratio greedy", `${fmt(t.load_value)} / ${fmt(t.load_value_greedy)}`],
+    ["Window value: DP / value greedy", `${fmt(t.window_value)} / ${fmt(t.window_value_greedy)}`],
+    ["Windows staffed: DP / value greedy", `${fmt(t.window_count)} / ${fmt(t.window_count_greedy)}`],
+    ["High-priority mean wait, summed over days: heap / first come", `${fmt(t.high_priority_wait)} / ${fmt(t.fifo_high_priority_wait)}`],
+    ["Cable cost, summed over days", fmt(t.cable_cost)],
+    ["Checks passed", `${t.checks - t.checks_failed} of ${t.checks}`],
+  ];
+  $("totals").innerHTML = `<table>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td></tr>`).join("")}</table>`;
+}
+
+function renderDays() {
+  $("days").innerHTML = state.camp.days.map(d =>
+    `<button data-day="${d.day}" class="${d.day === state.day ? "on" : ""}">Day ${d.day}<small class="${d.status === "OK" ? "" : d.status}">${esc(d.event)}${d.route.trip === false ? " (skip)" : ""}</small></button>`).join("");
+  $("days").querySelectorAll("button").forEach(b => b.onclick = () => selectDay(+b.dataset.day));
+}
+
+async function selectDay(d) {
+  state.day = d;
+  renderDays();
+  renderDay(state.camp.days[d - 1]);
+  $("mapTitle").textContent = `Map: day ${d}, ${state.camp.days[d - 1].event}`;
+  try { state.map = await getJSON(`/api/case/${state.caseId}/day/${d}/map`); drawMap(); }
+  catch (e) { status(e.message, true); }
+}
+
+async function loadCase(id) {
+  state.caseId = id;
+  status(`running the campaign on ${id} (a large case can take a few seconds)...`);
+  $("extra").hidden = true;
+  try {
+    state.camp = await getJSON(`/api/case/${id}/campaign`);
+    $("campTitle").textContent = `Seven-day campaign on case ${id} (tier ${state.camp.tier}, truck capacity ${fmt(state.camp.capacity)})`;
+    renderTotals(state.camp.totals);
+    status(`case ${id}: ${state.camp.totals.days_ok} of ${state.camp.totals.days} days OK`);
+    await selectDay(1);
+  } catch (e) { status(e.message, true); }
+}
+
+// ---- map ----
+function drawMap() {
+  const m = state.map, cv = $("map"), g = cv.getContext("2d");
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const S = cv.width, pad = 22, k = (S / 2 - pad) / 1.1, cx = S / 2, cy = S / 2;
+  const P = i => [cx + m.xy[i][0] * k, cy + m.xy[i][1] * k];
+  g.clearRect(0, 0, S, S);
+  const lines = (pairs, color, width, dash) => {
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []); g.beginPath();
+    for (const [u, v] of pairs) { const a = P(u), b = P(v); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+    g.stroke(); g.setLineDash([]);
+  };
+  if (state.layers.tree) lines(m.tree, css("--base"), 0.6);
+  if (state.layers.cable) lines(m.cable, css("--cable"), 0.9);
+  if (state.layers.closed) lines(m.closed, css("--closed"), 1.1, [3, 3]);
+  const r = m.n > 600 ? 1.3 : 2.6;
+  for (let i = 0; i < m.n; i++) {
+    const p = P(i);
+    g.fillStyle = m.reach[i] ? css("--pri") : css("--base");
+    g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill();
+  }
+  if (state.layers.route && m.route) {
+    g.strokeStyle = css("--route"); g.lineWidth = 3; g.beginPath();
+    m.route.forEach((v, i) => { const p = P(v); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); });
+    g.stroke();
+  }
+  const mark = (i, color, rad, label) => {
+    const p = P(i); g.fillStyle = color; g.beginPath(); g.arc(p[0], p[1], rad, 0, 6.2832); g.fill();
+    g.fillStyle = css("--ink"); g.font = "12px system-ui"; g.fillText(label, p[0] + rad + 3, p[1] - rad);
+  };
+  mark(0, css("--ok"), 6, "HQ");
+  mark(m.target, m.route ? css("--route") : css("--fail"), 6, m.route ? `destination ${m.target}` : `destination ${m.target} (cut off)`);
+}
+
+$("map").addEventListener("click", ev => {
+  const m = state.map; if (!m) return;
+  const cv = $("map"), rect = cv.getBoundingClientRect(), sc = cv.width / rect.width;
+  const x = (ev.clientX - rect.left) * sc, y = (ev.clientY - rect.top) * sc;
+  const k = (cv.width / 2 - 22) / 1.1;
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < m.n; i++) {
+    const dx = cv.width / 2 + m.xy[i][0] * k - x, dy = cv.height / 2 + m.xy[i][1] * k - y, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  const t = m.types[best] ? `, type ${m.types[best]}` : "";
+  $("nodeInfo").textContent = `Location ${best}${t}: ${m.reach[best] ? "reachable from the HQ today" : "cut off from the HQ today"}.`;
+});
+document.querySelectorAll("button[data-layer]").forEach(b => b.onclick = () => {
+  const k = b.dataset.layer; state.layers[k] = !state.layers[k]; b.classList.toggle("on", state.layers[k]); if (state.map) drawMap();
+});
+
+// ---- suite and scenario ----
+function showExtra(title, html) { $("extraTitle").textContent = title; $("extraBody").innerHTML = html; $("extra").hidden = false; }
+$("suiteBtn").onclick = async () => {
+  status("running the suite...");
+  try {
+    const rows = await getJSON("/api/suite");
+    showExtra("Suite comparison (DP and heap against the baselines)",
+      `<table><tr><th>Case</th><th>Tier</th><th>Days OK</th><th>Trips</th><th>Route cost</th><th>Load DP / greedy</th><th>Windows DP / greedy</th><th>Cable</th></tr>` +
+      rows.map(r => `<tr><td>${esc(r.case_id)}</td><td>${esc(r.tier)}</td><td>${r.days_ok}/${r.days}</td><td>${r.trips_made}/${r.days}</td><td>${fmt(r.route_cost)}</td><td>${fmt(r.load_value)} / ${fmt(r.load_value_greedy)}</td><td>${fmt(r.window_value)} / ${fmt(r.window_value_greedy)}</td><td>${fmt(r.cable_cost)}</td></tr>`).join("") + `</table>`);
+    status("suite done");
+  } catch (e) { status(e.message, true); }
+};
+$("scenBtn").onclick = async () => {
+  status("running the scenario...");
+  try { const j = await getJSON("/api/scenario"); showExtra("Difficult scenario", `<pre>${esc(j.text)}</pre>`); status("scenario done"); }
+  catch (e) { status(e.message, true); }
+};
+
+(async function init() {
+  try {
+    const cases = await getJSON("/api/cases");
+    $("caseSel").innerHTML = cases.map(c => `<option value="${esc(c.case_id)}">${esc(c.case_id)} (tier ${esc(c.tier)}${c.suite ? ", suite" : ""})</option>`).join("");
+    $("caseSel").onchange = () => loadCase($("caseSel").value);
+    const first = cases.find(c => c.suite) || cases[0];
+    if (!first) { status("no cases found: run the data steps in the README", true); return; }
+    $("caseSel").value = first.case_id;
+    await loadCase(first.case_id);
+  } catch (e) { status(e.message, true); }
+})();
+</script>
+</body>
+</html>
