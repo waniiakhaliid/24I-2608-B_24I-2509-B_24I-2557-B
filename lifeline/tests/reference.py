@@ -206,3 +206,46 @@ def entropy_bits_reference(freqs):
     """Shannon lower bound N * H(freqs) in bits: no prefix code can do better."""
     n = sum(freqs.values())
     return sum(f * math.log2(n / f) for f in freqs.values())
+# ---- Module F reference (append to the end of tests/reference.py) ------------------------
+from itertools import combinations
+
+
+def _label_find(label, x):
+    while label[x] != x:
+        x = label[x]
+    return x
+
+
+def mst_bruteforce(n, roads, closed, source, max_roads=12):
+    """Cheapest cable layout over the locations reachable from source, by trying every subset of
+    V_r - 1 open roads. Among equal-cost layouts the one whose sorted (cable, road_no) keys are
+    smallest wins, which is the layout the total order of Section 4.4 defines.
+    Returns (cost, sorted road_no list, V_r). Independent of src: no sort, no union-find."""
+    open_r = [r for r in roads if r[0] not in closed]
+    reach, changed = {source}, True
+    while changed:
+        changed = False
+        for _, u, v, _ in open_r:
+            if (u in reach) != (v in reach):
+                reach |= {u, v}
+                changed = True
+    comp = [r for r in open_r if r[1] in reach]
+    if len(comp) > max_roads:
+        raise ValueError(f"brute force limited to {max_roads} roads, got {len(comp)}")
+    best = None
+    for combo in combinations(comp, len(reach) - 1):
+        label = {x: x for x in reach}
+        ok = True
+        for _, u, v, _ in combo:
+            a, b = _label_find(label, u), _label_find(label, v)
+            if a == b:
+                ok = False
+                break
+            label[a] = b
+        if not ok:
+            continue
+        cost = sum(r[3] for r in combo)
+        keys = sorted((r[3], r[0]) for r in combo)
+        if best is None or (cost, keys) < best[0]:
+            best = ((cost, keys), sorted(r[0] for r in combo))
+    return best[0][0], best[1], len(reach)

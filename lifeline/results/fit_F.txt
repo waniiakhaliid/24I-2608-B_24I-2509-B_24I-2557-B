@@ -1,0 +1,17 @@
+3V Kruskal: slope=1.131 +/- 0.076 (95% CI) R2=0.9986 prediction error at V=4000: 0.7%
+3V Prim: slope=1.157 +/- 0.063 (95% CI) R2=0.9991 prediction error at V=4000: 6.1%
+3V Kruskal / Prim time at V=4000: 0.83
+3V Kruskal / Prim total ops at V=4000: 5.61; select only: 0.73
+3V V=4000 Kruskal sort ops 316476, edges 11892, find steps 19213, unions 3999; Prim adjacency 24000, edges 23999, pushes 12000, pops 11892
+3V peak memory at V=4000: Kruskal 3987496 B, Prim 2895616 B, ratio 1.38
+3V find steps per edge examined: min 1.53 max 1.62 (max/min 1.06); edges examined / roads in component: min 0.824 max 0.991
+sparse Kruskal: slope=1.063 +/- 0.135 (95% CI) R2=0.9953 prediction error at V=4000: 16.3%
+sparse Prim: slope=1.130 +/- 0.016 (95% CI) R2=0.9999 prediction error at V=4000: 2.9%
+sparse Kruskal / Prim time at V=4000: 0.82
+sparse Kruskal / Prim total ops at V=4000: 5.34; select only: 0.69
+sparse V=4000 Kruskal sort ops 112145, edges 4594, find steps 4073, unions 3999; Prim adjacency 9200, edges 9199, pushes 4600, pops 4594
+sparse peak memory at V=4000: Kruskal 1585864 B, Prim 1105776 B, ratio 1.43
+sparse find steps per edge examined: min 0.80 max 0.89 (max/min 1.11); edges examined / roads in component: min 0.997 max 1.000
+quality: 154 case-days, 0 disagreements or invalid layouts
+HQ alone (V_r = 1) on 6 case-days: 3-16 day 3, 3-16 day 6, 3-16 day 7, 1-46 day 4, 1-46 day 6, 1-46 day 7
+day 1, tier L and X: Kruskal / Prim total ops 4.34 to 5.01; MST cable / all cable 53.3% to 92.2%; Kruskal edges examined / component roads 0.991 to 1.000

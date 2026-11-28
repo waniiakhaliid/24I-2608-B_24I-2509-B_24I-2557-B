@@ -424,9 +424,12 @@
     - Extrapolation from four sizes to the fifth erred by 5.7% (KMP) and 12.4% (naive) on ordinary text, 19.5% and 7.0% on the trap, 11.9% (edit DP), 23.6% (Huffman) and 5.1% (fixed-length).
 
 ### Entry 6: Module F (network planning) Kruskal with union-find vs Prim with heap, scaling with V and density, and the sample maps on the seven campaign days
-- **Date and time written:** Sat Nov 28 2026 HH:MM +0500 (fill in the real time)
-- **Commit before run:**
-  <paste: git log -1 output with hash, author, date, message>
+- commit 07a774cd135cd1de875b89db421818c943026ea7 (HEAD -> main)
+-  Module F: wrote my predictions for this module in prediction log
+- Author: hasnain-afkar <i242557@isb.nu.edu.pk>
+- Date:   Sat Nov 28 19:53:25 2026 +0500
+
+   
 - **Experiment:** Minimum-cost cable layout over the locations reachable from the HQ (location 0) after the day's closures. Roads are ordered by (cable, road_no), a total order, so the layout is unique and both algorithms must return the same set of roads. Networks are not pooled.
   - **Scaling, E = 3V:** random connected graphs from seed 84 + V (random spanning tree plus extra roads, as in Module B), V = 250, 500, 1000, 2000, 4000, E = 3V, cable uniform integer 1 to 100, no closures.
   - **Scaling, sparse:** same V and seeds, E = round(1.15 V). Sample tiers L and X have E/V from 1.05 to 1.42, median 1.15, so this is the shape of the real maps. E = 3V is the proposal's upper bound.
@@ -464,8 +467,54 @@
   - The absolute times assume 0.28 microseconds per sort operation and 0.74 microseconds per heap operation from Modules C and B; Module E's simple loops ran faster than I assumed (0.08 microseconds), so absolute times are the most likely misses, and the ratios should be better predicted than the times.
 
 - **After the run:**
+- **Commit after run:** (paste `git log -1` here after you commit results_F.csv, fit_F.txt and the tests)
   - **Measured vs predicted:**
     | # | Prediction | Measured | Verdict |
     |---|---|---|---|
+    | 1a | E = 3V time slope: Kruskal 1.15 +/- 0.25, Prim 1.1 +/- 0.25 | Kruskal 1.131 +/- 0.076 (95% CI), R2 0.9986; Prim 1.157 +/- 0.063, R2 0.9991 | Held |
+    | 1b | Sparse time slope: Kruskal 1.15 +/- 0.25, Prim 1.1 +/- 0.25 | Kruskal 1.063 +/- 0.135, R2 0.9953; Prim 1.130 +/- 0.016, R2 0.9999 | Held |
+    | 2a | E = 3V, V = 4000: Kruskal about 130 ms (x/÷ 3) | 71.7 ms | Held, lower half |
+    | 2b | E = 3V, V = 4000: Prim about 40 ms (x/÷ 3) | 86.1 ms | Held, upper half |
+    | 2c | E = 3V, V = 4000: Kruskal / Prim time about 3 (x/÷ 2.5) | 0.83 | Missed (lower limit 1.2) |
+    | 3a | Sparse, V = 4000: Kruskal about 45 ms (x/÷ 3) | 23.2 ms | Held, lower half |
+    | 3b | Sparse, V = 4000: Prim about 14 ms (x/÷ 3) | 28.2 ms | Held, upper half |
+    | 3c | Sparse, V = 4000: Kruskal / Prim time about 3 (x/÷ 2.5) | 0.82 | Missed (lower limit 1.2) |
+    | 4a | Prim adjacency entries exactly 24,000 | 24,000 | Held |
+    | 4b | Prim edges examined within 1% of 24,000 | 23,999 | Held |
+    | 4c | Prim pushes about 12,000 (-2%/+0%) | 12,000 | Held |
+    | 4d | Prim pops about 11,500 (+/- 12%) | 11,892 (+3.4%) | Held |
+    | 5a | Kruskal sort operations about 315,000 (+/- 10%) | 316,476 (+0.5%) | Held |
+    | 5b | Kruskal unions exactly 3,999 | 3,999 | Held |
+    | 5c | Kruskal edges examined about 11,500 = 0.96 E (0.90 E to 1.00 E) | 11,892 = 0.991 E | Held, upper end |
+    | 5d | Find steps about 19,500 (x/÷ 2) | 19,213 (1.62 per edge examined) | Held |
+    | 5e | Find steps per edge examined between 1 and 3 at every size, max/min below 1.5 | 1.53 to 1.62 over the five sizes, max/min 1.06 | Held |
+    | 6a | E = 3V, V = 4000: Kruskal total / Prim total operations about 5.6 (x/÷ 1.5) | 403,580 / 71,891 = 5.61 | Held |
+    | 6b | E = 3V, V = 4000: `select` only, Kruskal / Prim about 0.75 (x/÷ 1.5) | 35,104 / 47,891 = 0.73 | Held |
+    | 6c | Sparse, V = 4000: sort operations about 107,000 (+/- 10%) | 112,145 (+4.8%) | Held |
+    | 6d | Sparse, V = 4000: total ratio about 5 (x/÷ 1.5) | 147,211 / 27,593 = 5.34 | Held |
+    | 7a | Kruskal edges examined / roads in component 0.96 (0.90 to 1.00) at E = 3V | 0.824 (V=250), 0.882 (500), 0.982 (1000), 0.982 (2000), 0.991 (4000) | Held for V >= 1000, missed at V = 250 and 500 |
+    | 7b | Same ratio at least 0.99 (0.97 to 1.00) at E = 1.15 V | 0.997 to 1.000 over the five sizes | Held |
+    | 7c | Day 1 of every tier L and X sample case: ratio at least 0.97 | 0.991 to 1.000 over the 7 cases | Held |
+    | 8a | Peak memory V = 4000, E = 3V: Kruskal about 4 MB (x/÷ 3) | 3.99 MB | Held |
+    | 8b | Prim about 3 MB (x/÷ 3) | 2.90 MB | Held |
+    | 8c | Kruskal / Prim memory about 1.3 (x/÷ 2) | 1.38 (sparse: 1.43) | Held |
+    | 9 | Both algorithms return the identical road set and cost on all 154 case-days and every scaling input; V_r - 1 roads; every reachable location connected | 154 of 154 identical, status OK on every row, 0 invalid layouts; all five E = 3V and all five sparse sizes agree; `test_sample_cases_all_days` and `test_random_against_bruteforce` pass | Held |
+    | 10a | HQ alone (V_r = 1) on 6 of 154 case-days: 3-16 days 3, 6, 7 and 1-46 days 4, 6, 7; both return an empty layout without error | Exactly those 6 case-days, layout_roads = 0 and cost = 0 for both algorithms; `test_hq_alone_on_day_6_gives_empty_layout` passes | Held |
+    | 10b | Day 1: every sample map fully reachable (22 of 22) | 22 of 22 (`test_day1_every_sample_map_fully_reachable` passes) | Held |
+    | 11a | Day 1, tier L and X: Kruskal total / Prim total between 3 and 8 on every case | 4.34 to 5.01 | Held |
+    | 11b | Day 1, tier L and X: MST cable cost is 65% to 97% of the total cable of the case | 53.3% to 92.2% | Missed (lower end 12 points below) |
   - **What I got wrong and why:**
+    - Prim did not win on time. I predicted Kruskal / Prim of about 3 in both series; measured 0.83 (E = 3V) and 0.82 (sparse), so Kruskal was about 18% faster at V = 4000. The direction is the same at every E = 3V size (ratios 0.87, 0.88, 0.83, 0.80, 0.83). On the sparse series Kruskal was faster at four of five sizes (0.95, 0.97, 0.92, 0.82); at V = 500 Prim was faster (ratio 1.10). The gap at V = 4000 (E = 3V: 14.4 ms) is smaller than the IQR of either run (17.4 ms and 17.6 ms), so the order is clear only because it repeats across sizes.
+    - I compared unlike counts. My Prim count (edges + pushes + pops = 71,891) leaves out heap key comparisons, which are in `note` as `heap_cmp` (303,735 at V = 4000, about 12.7 per push or pop), while Kruskal's count includes the sort's comparisons and placements. If the heap comparisons are added, Prim is 375,626 against Kruskal's 403,580, a ratio of 1.07 (sparse: 129,697 against 147,211, 1.14). That removes most of the 5.6x gap, but Prim is still about 1.2x slower in time, so it does not remove the whole clash. This reading is consistent with the figures; I did not profile it.
+    - Absolute times were off in opposite directions. Kruskal took 71.7 ms against my 130 ms (0.55x) and 23.2 ms against 45 ms (0.51x). The whole Kruskal run cost 0.178 microseconds per counted operation, so the sort cost at most 0.23 microseconds per operation against the 0.28 I took from Module C. Prim took 86.1 ms against my 40 ms (2.2x) and 28.2 ms against 14 ms (2.0x): 1.20 microseconds per counted operation against the 0.74 I took from Module B. The heap comparisons that I did not count are the likely reason (hypothesis, not profiled).
+    - The early exit saves less than I estimated at small V, and more at large V. At E = 3V the share of roads Kruskal examines was 0.824 at V = 250 and 0.882 at V = 500, below my range of 0.90 to 1.00, and 0.982 to 0.991 for V = 1000 to 4000, above my point estimate of 0.96. I reasoned from V = 4000 only. A likely cause is that the last accepted road is set by the location whose cheapest road is dearest, and the maximum over more locations sits at a higher percentile (hypothesis, not tested with other seeds).
+    - The MST cable share on day 1 of tiers L and X was 53.3% to 92.2%, not 65% to 97%. My range came from the share of roads in the layout, (V - 1) / E, which is 70% to 95% on these maps. The layout takes the cheaper roads, so its cable share is lower than its road share. The log prints only the minimum and maximum, so I cannot say which case has the 53.3% (hypothesis: one of the densest maps, 7-47 or 2-41, whose layouts hold about 70% of the roads).
+    - Smaller deviations, all inside tolerance: pops were 3.4% above my estimate (11,892 against 11,500), and find steps per edge were 1.62 against my 1.7.
   - **Theory vs measurement clash:**
+    - Operation counts say Prim wins (Kruskal does 5.61x its operations at E = 3V and 5.34x on sparse maps); measured time says Kruskal wins by about 1.2x. This is the same kind of clash as in Modules B and C, here caused partly by how the two counts are defined (heap comparisons are reported but not in the Prim total). Both Prim pops and Kruskal edges examined stop at the same heaviest layout road (618, 1,323, 2,945, 5,891, 11,892 at the five E = 3V sizes), so the two algorithms do the same amount of useful work and differ only in cost per step.
+    - Proposal choice: the proposal named Kruskal as the primary. Wall-clock time supports that choice (Kruskal faster in 9 of 10 size and density pairs), operation counts do not, and the time gap is within the timing spread at V = 4000. Decision: keep Kruskal as the primary and Prim as the baseline, report both measures, and do not claim a clear winner. (Confirm this before it goes into the README and the report.)
+    - Extrapolation from four sizes to V = 4000 erred by 0.7% (Kruskal) and 6.1% (Prim) at E = 3V, and by 16.3% (Kruskal) and 2.9% (Prim) on sparse maps. Timing noise is large at these sizes: the IQR was 47% of the median for sparse Kruskal at V = 4000 (10.9 ms on 23.2 ms), 46% for Prim at V = 2000 with E = 3V (18.1 ms on 39.1 ms) and 24% for Kruskal at V = 4000 with E = 3V. Noise is the likely cause of the 16.3% and of the wide slope interval for sparse Kruskal (+/- 0.135); this is a hypothesis, and more repeats on a quieter machine would test it.
+  - **Reachability observations:**
+    - Where the reachable component is much smaller than the map, building the adjacency lists dominates both algorithms, so their totals nearly coincide: 1-34 day 4 has 3 of 117 locations reachable and totals of 254 (Kruskal) and 247 (Prim); 1-40 day 3 has 2 of 710 and totals 1,244 and 1,241. The ratio of about 5 holds only when most of the map is reachable.
+    - The HQ is alone on 6 case-days (3-16 days 3, 6, 7; 1-46 days 4, 6, 7), as predicted. Both algorithms return an empty layout of cost 0 there, and the campaign should treat that as "no cable needed", not as an error.
+    - Day 6 and 7 closures (union of all waves) cut the reachable set sharply on the large cases (day 6: 4-48 reaches 151 of 2,055 locations, 7-47 reaches 51 of 1,861, 1-40 reaches 2 of 710, 1-46 reaches 1 of 1,575), so the layout shrinks once the flood closes the roads.
