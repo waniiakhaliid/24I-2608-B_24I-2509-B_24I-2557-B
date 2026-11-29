@@ -15,3 +15,5 @@ Thumbs.db
 
 # Large generated output (keep results.csv, plots, tables)
 results/*.tmp
+
+report.pdf
